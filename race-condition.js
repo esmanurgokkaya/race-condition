@@ -1,33 +1,35 @@
+// race condition example 
+
 let accountBalance = 100;
 
-function delay(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
+async function getAccountBalance() {
+  return accountBalance;
 }
 
-async function withdraw(amount) {
-  console.log(`Withdrawal request: $${amount}`);
-
-  const currentBalance = accountBalance;
-  await delay(100);
-
-  if (currentBalance >= amount) {
-    await delay(50);
-    accountBalance = currentBalance - amount;
-    console.log(`$${amount} withdrawn. New balance: ${accountBalance}`);
-  } else {
-    console.log(`Insufficient balance: $${amount} withdrawal failed`);
-  }
+async function setAccountBalance(newBalance) {
+  accountBalance = newBalance;
 }
 
-async function test() {
-  console.log(`Starting balance: ${accountBalance}`);
-
-  await Promise.all([
-    withdraw(80),
-    withdraw(80)
-  ]);
-
-  console.log(`Final balance: ${accountBalance}`);
+async function decrease(balance, amount) {
+  return balance - amount;
 }
 
-test();
+async function decreaseBalance(amount) {
+  var balance, newBalance;
+  balance = await getAccountBalance();
+  newBalance = await decrease(balance, amount);
+  await setAccountBalance(newBalance);
+}
+
+async function main() {
+  var transaction1, transaction2;
+  transaction1 = decreaseBalance(80);
+  transaction2 = decreaseBalance(40);
+
+  await transaction1;
+  await transaction2;
+
+  console.log(`Final balance: ${await getAccountBalance()}`);
+}
+
+main();
