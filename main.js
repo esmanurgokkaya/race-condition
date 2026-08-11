@@ -1,72 +1,26 @@
-// fixed race condition example
+import { Worker } from 'node:worker_threads';
 
-let accountBalance = 100;
+const buffer = new SharedArrayBuffer(4);
+const sharedArray = new Int32Array(buffer);
 
-class Lock {
-  constructor() {
-    this._locked = false;
-    this._waiting = [];
-  }
+sharedArray[0] = 0;
 
-  lock() {
-    var unlock = () => {
-      var nextResolve;
-      if (this._waiting.length > 0) {
-        nextResolve = this._waiting.shift();
-        nextResolve(unlock);
-      } else {
-        this._locked = false;
-      }
-  };
-
-  if (this._locked) {
-    return new Promise(resolve => {
-      this._waiting.push(resolve);
-    });
-  } else {
-    this._locked = true;
-    return new Promise(resolve => {
-      resolve(unlock);
-    });
-  }
-  }
-}
-
-var account = new Lock();
-
-async function getAccountBalance() {
-  return accountBalance;
-}
-
-async function setAccountBalance(newBalance) {
-  accountBalance = newBalance;
-}
-
-async function decrease(balance, amount) {
-  return balance - amount;
-}
-
-async function decreaseBalance(amount) {
-  var unlock, balance, newBalance;
-  
-  unlock = await account.lock();
-
-  balance = await getAccountBalance();
-  newBalance = await decrease(balance, amount);
-  await setAccountBalance(newBalance);
-
-  await unlock();
+function startWorker() {
+  return new Promise((resolve) => {
+    const worker = new Worker('./worker.js', { workerData: buffer });
+    worker.on('exit', resolve);
+  });
 }
 
 async function main() {
-  var transaction1, transaction2;
-  transaction1 = decreaseBalance(80);
-  transaction2 = decreaseBalance(40);
 
-  await transaction1;
-  await transaction2;
+  await Promise.all([
+    startWorker(),
+    startWorker()
+  ]);
 
-  console.log(`Final balance: ${await getAccountBalance()}`);
+  console.log(`Expected final value: 1000000`);
+  console.log(`Final value: ${sharedArray[0]}`);
 }
 
 main();
