@@ -22,13 +22,12 @@ async function decreaseBalance(amount) {
 }
 
 async function main() {
-  var transaction1, transaction2;
-  transaction1 = decreaseBalance(80);
-  transaction2 = decreaseBalance(40);
-
-  await transaction1;
-  await transaction2;
-
+  
+  await Promise.all([
+    decreaseBalance(20),
+    decreaseBalance(80)
+  ]);
+  
   console.log(`Final balance: ${await getAccountBalance()}`);
 }
 
